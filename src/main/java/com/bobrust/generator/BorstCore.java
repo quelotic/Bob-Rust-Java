@@ -48,9 +48,9 @@ class BorstCore {
 		long gsum = (gsum_1 - gsum_2) * pd + (gsum_2 << 8);
 		long bsum = (bsum_1 - bsum_2) * pd + (bsum_2 << 8);
 		
-		int r = (int)(rsum / (double)count) >> 8;
-		int g = (int)(gsum / (double)count) >> 8;
-		int b = (int)(bsum / (double)count) >> 8;
+		int r = (int)(rsum / count) >> 8;
+		int g = (int)(gsum / count) >> 8;
+		int b = (int)(bsum / count) >> 8;
 		r = BorstUtils.clampInt(r, 0, 255);
 		g = BorstUtils.clampInt(g, 0, 255);
 		b = BorstUtils.clampInt(b, 0, 255);
@@ -132,7 +132,8 @@ class BorstCore {
 		int w = target.width;
 		int h = target.height;
 		double denom = (w * h * 4.0);
-		long total = (long)(Math.pow(score * 255, 2) * denom);
+		double s255 = score * 255.0;
+		long total = (long)(s255 * s255 * denom);
 		
 		final Scanline[] lines = CircleCache.CIRCLE_CACHE[size];
 		final int len = lines.length;
@@ -187,12 +188,13 @@ class BorstCore {
 	
 	static float differencePartialThread(BorstImage target, BorstImage before, float score, int alpha, int size, int x_offset, int y_offset) {
 		BorstColor color = BorstCore.computeColor(target, before, alpha, size, x_offset, y_offset);
-		
+
 		final int h = target.height;
 		final int w = target.width;
-		
+
 		final double denom = (w * h * 4.0);
-		long total = (long)(Math.pow(score * 255, 2) * denom);
+		double s255 = score * 255.0;
+		long total = (long)(s255 * s255 * denom);
 		
 		final int cr = color.r * alpha;
 		final int cg = color.g * alpha;

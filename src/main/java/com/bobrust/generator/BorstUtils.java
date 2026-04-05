@@ -7,7 +7,7 @@ public class BorstUtils {
 	// public static final int[] ALPHAS = { 23, 48, 153, 214, 250, 255 };
 	public static final int[] ALPHAS = { 23, 48, 100, 190, 230, 255 };
 	public static final int[] SIZES = CircleCache.CIRCLE_CACHE_LENGTH; // { 1, 2, 4, 6, 10, 13 };
-	
+
 	public static final BorstColor[] COLORS = {
 		new BorstColor(0, 0, 0),
 		new BorstColor(52, 33, 21),
@@ -78,6 +78,37 @@ public class BorstUtils {
 	// Precomputed lookup tables
 	private static final NumberLookup AlphaLookup = new NumberLookup(ALPHAS);
 	private static final NumberLookup SizeLookup = new NumberLookup(SIZES);
+
+	// Precomputed color lookup: 6 bits per channel (64^3 = 262144 entries).
+	// Index = (r>>2)*64*64 + (g>>2)*64 + (b>>2). Built once at class-load time.
+	private static final BorstColor[] COLOR_LOOKUP = buildColorLookup();
+	private static BorstColor[] buildColorLookup() {
+		BorstColor[] table = new BorstColor[64 * 64 * 64];
+		for (int ri = 0; ri < 64; ri++) {
+			for (int gi = 0; gi < 64; gi++) {
+				for (int bi = 0; bi < 64; bi++) {
+					// Use bucket center (ri*4+2, etc.) for best accuracy
+					int r = ri * 4 + 2;
+					int g = gi * 4 + 2;
+					int b = bi * 4 + 2;
+					int best = 0;
+					int bestDiff = Integer.MAX_VALUE;
+					for (int i = 0; i < COLORS.length; i++) {
+						int rd = COLORS[i].r - r;
+						int gd = COLORS[i].g - g;
+						int bd = COLORS[i].b - b;
+						int diff = rd * rd + gd * gd + bd * bd;
+						if (diff < bestDiff) {
+							bestDiff = diff;
+							best = i;
+						}
+					}
+					table[ri * 64 * 64 + gi * 64 + bi] = COLORS[best];
+				}
+			}
+		}
+		return table;
+	}
 	
 	public static int getClosestAlpha(int alpha) {
 		return AlphaLookup.getClosestValue(alpha);
@@ -96,31 +127,21 @@ public class BorstUtils {
 	}
 	
 	public static BorstColor getClosestColor(int color) {
-		return COLORS[getClosestColorIndex(color)];
+		int r = (color >> 16) & 0xff;
+		int g = (color >>  8) & 0xff;
+		int b = color & 0xff;
+		return COLOR_LOOKUP[(r >> 2) * (64 * 64) + (g >> 2) * 64 + (b >> 2)];
 	}
-	
+
 	public static int getClosestColorIndex(int color) {
-		double current_diff = 0;
-		int result = 0;
-		
-		int b_r = (color >> 16) & 0xff;
-		int b_g = (color >>  8) & 0xff;
-		int b_b = (color      ) & 0xff;
-		for (int i = 0, len = COLORS.length; i < len; i++) {
-			BorstColor a = COLORS[i];
-			// Weighted
-			double rd = (a.r - b_r);
-			double gd = (a.g - b_g);
-			double bd = (a.b - b_b);
-			double diff = rd * rd + gd * gd + bd * bd;
-			
-			if (i == 0 || current_diff > diff) {
-				current_diff = diff;
-				result = i;
-			}
+		int r = (color >> 16) & 0xff;
+		int g = (color >>  8) & 0xff;
+		int b = color & 0xff;
+		BorstColor target = COLOR_LOOKUP[(r >> 2) * (64 * 64) + (g >> 2) * 64 + (b >> 2)];
+		for (int i = 0; i < COLORS.length; i++) {
+			if (COLORS[i] == target) return i;
 		}
-		
-		return result;
+		return 0;
 	}
 	
 	public static int clampInt(int value, int min, int max) {
